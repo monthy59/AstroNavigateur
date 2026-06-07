@@ -154,30 +154,16 @@ class CircleApp:
         self.planet_turtles = [] 
         self.timer_active = False  # Démarre désactivé
                
-        self.delti = []
-        self.delti1 = []
-        self.delti2 = []
-        self.delti3 = []
-        self.delti4 = []
-        self.delti5 = []
-        self.delti6 = []
-        self.delti7 = []
-        self.delti8 = []
-        self.delti9 = []
-        self.delti10 = []
-        self.delti11 = []
-        self.clic = []
-        self.clic1 = []
-        self.clic2 = []
-        self.clic3 = []
-        self.clic4 = []
-        self.clic5 = []
-        self.clic6 = []
-        self.clic7 = []
-        self.clic8 = []
-        self.clic9 = []
-        self.clic10 = []
-        self.clic11 = []
+        # Regroupement des traceurs d'aspects et états de clic par suffixe
+        self.delti_map = {}
+        self.clic_map = {}
+        suffixes = [''] + [str(i) for i in range(1, 12)]
+        for s in suffixes:
+            self.delti_map[s] = []
+            self.clic_map[s] = []
+            # exposer pour compatibilité avec le code existant
+            setattr(self, f'delti{s}', self.delti_map[s])
+            setattr(self, f'clic{s}', self.clic_map[s])
         self.houseIx = []
         self.houseIy = []
         self.houseXx = []
@@ -210,6 +196,16 @@ class CircleApp:
         self.online = False
         self.titre = turtle.Turtle()
         self.last_moon_deg = None
+        # Définitions par défaut des ensembles d'aspects (angles) utilisés par les handlers
+        self.oppos = (173,174,175,176,177,178,179,180,181,182,183,184,185,186,187)
+        self.carre = (85,86,87,88,89,90,91,92,93,94,95,
+                  265,266,267,268,269,270,271,272,273,274,275)
+        self.semicarre = (43,44,45,46,47,313,314,315,316,317)
+        self.sextil = (55,56,57,58,59,60,61,62,63,64,65,
+                   295,296,297,298,299,300,301,302,303,304,305)
+        self.trigone = (114,115,116,117,118,119,120,121,122,123,124,125,126,
+                234,235,236,237,238,239,240,241,242,243,244,245,246)
+        self.conjonc = (354,355,356,357,358,359,360,1,2,3,4,5,6,7)
 
         print("Répertoire de travail actuel :", os.getcwd())
         # Création du canevas de tkinter à droite de la fenêtre principale
@@ -440,7 +436,6 @@ class CircleApp:
             nowplanets.append(degree)  # Ajoute la position calculée à la liste
 
         self.process_planets(nowplanets)
-        print("planètes extérieures =", len(nowplanets))
 
     def handle_planet(self, planet_value, planet_name, gifs, click_handler):
 
@@ -472,6 +467,30 @@ class CircleApp:
 
         self.place_object_on_circle1(gif_turtle, radius, planet_value, aspect)
 
+        # Stocker les coordonnées extérieures sans écraser les positions intérieures
+        name_map_ext = {
+            "soleil": ("sunx_ext", "suny_ext"),
+            "lune": ("moonx_ext", "moony_ext"),
+            "mercure": ("mercuryx_ext", "mercuryy_ext"),
+            "venuss": ("venusx_ext", "venusy_ext"),
+            "mars": ("marsx_ext", "marsy_ext"),
+            "jupiter": ("jupiterx_ext", "jupitery_ext"),
+            "saturne": ("saturnx_ext", "saturny_ext"),
+            "uranus": ("uranusx_ext", "uranusy_ext"),
+            "neptune": ("neptunex_ext", "neptuney_ext"),
+            "pluton": ("plutox_ext", "plutoy_ext"),
+            "neud_nord": ("neudnordx_ext", "neudnordy_ext"),
+            "chiron": ("chironx_ext", "chirony_ext")
+        }
+
+        if planet_name in name_map_ext:
+            ax, ay = name_map_ext[planet_name]
+            try:
+                setattr(self, ax, x)
+                setattr(self, ay, y)
+            except Exception:
+                pass
+
         if not hasattr(self, 'planet_positions'):
             self.planet_positions = []
 
@@ -480,11 +499,8 @@ class CircleApp:
         gif_turtle.onclick(click_handler)
 
         self.planet_turtles.append(gif_turtle)
-
-        print(planet_name, gif_turtle.xcor(), gif_turtle.ycor())   
-             
+            
     def process_planets(self, nowplanets):
-        print("process_planets appelée")
         self.clear_planets()
         planet_data = [
             (0, "soleil", [
@@ -610,41 +626,44 @@ class CircleApp:
             centre = (angle1 + diff / 2) % 360
             centres.append(centre)
 
-        # Tracé
+        # Tracé optimisé : dessiner directement les 12 cuspides et labels
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
+
         self.astresm.color("#008000")
-        maisons_ecrites = set()
         rayon_ext = 310
         rayon_int = 240
 
-        for angle in range(361):
-            radian = math.radians(angle)
+        # Dessiner les traits des maisons (12 cuspides)
+        for i, angle_maison in enumerate(angles_maisons):
+            self.astresm.penup()
+            self.astresm.setheading(int(angle_maison))
+            self.astresm.goto(0, 0)
+            self.astresm.forward(rayon_ext)
+            self.astresm.pendown()
+            self.astresm.backward(rayon_ext - rayon_int)
+            self.astresm.penup()
+            self.astresm.forward(50)
+            if i == 0:
+                self.astresm.write("ASC", font=('Arial', 14, 'normal'), align="center")
+            elif i == 9:
+                self.astresm.write("MC", font=('Arial', 14, 'normal'), align="center")
 
-            # Tracer les lignes des maisons
-            for i, angle_maison in enumerate(angles_maisons):
-                if angle == int(angle_maison):
-                    self.astresm.penup()
-                    self.astresm.setheading(angle)
-                    self.astresm.goto(0, 0)
-                    self.astresm.forward(rayon_ext)
-                    self.astresm.pendown()
-                    self.astresm.backward(rayon_ext - rayon_int)
-                    self.astresm.penup()
+        # Écrire les noms des maisons au centre de chaque secteur
+        for i, (centre_angle, nom_maison) in enumerate(zip(centres, house_names)):
+            self.astresm.penup()
+            self.astresm.setheading(centre_angle)
+            self.astresm.goto(0, 0)
+            self.astresm.forward(285)
+            self.astresm.write(nom_maison, font=('Arial', 16, 'normal'), align="center")
 
-                    self.astresm.forward(50)
-                    if i == 0:
-                        self.astresm.write("ASC", font=('Arial', 14, 'normal'), align="center")
-                    elif i == 9:
-                        self.astresm.write("MC", font=('Arial', 14, 'normal'), align="center")
-
-            # Écrire les noms de maisons au centre
-            for i, (centre_angle, nom_maison) in enumerate(zip(centres, house_names)):
-                if (abs(angle - centre_angle) < 1 and nom_maison not in maisons_ecrites):
-                    self.astresm.penup()
-                    self.astresm.setheading(centre_angle)
-                    self.astresm.goto(0, 0)
-                    self.astresm.forward(285)
-                    self.astresm.write(nom_maison, font=('Arial', 16, 'normal'), align="center")
-                    maisons_ecrites.add(nom_maison)
+        try:
+            self.window.update()
+            self.window.tracer(1)
+        except Exception:
+            pass
                     
         ###############################
                     
@@ -1166,7 +1185,6 @@ class CircleApp:
             t.shape("blank")
             t.clear()
         self.del_t = []
-        print("Suppression :", len(self.planet_turtles))
 
     def draw_circle(self):
         self.window.tracer(0)
@@ -1539,6 +1557,91 @@ class CircleApp:
                     self.aspecte.pendown()
                     self.aspecte.goto(x2,y2)
 
+    def _on_click_common(self, suffix, x, y):
+        # suffix: '' for sun, '1'..'11' for others
+        delti_attr = 'delti' + suffix
+        clic_attr = 'clic' + suffix
+
+        delti = getattr(self, delti_attr, None)
+        if delti is None:
+            return
+
+        if getattr(self, clic_attr, None) == "efface":
+            for t in delti:
+                try:
+                    t.clear()
+                except Exception:
+                    pass
+            delti.clear()
+            setattr(self, clic_attr, [])
+            return
+
+        influence = turtle.Turtle()
+        influence.penup()
+        influence.hideturtle()
+        influence.speed(0)
+        delti.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
+
+        aspects = {
+            'oppos': 'red',
+            'carre': 'red',
+            'semicarre': 'red',
+            'sextil': 'blue',
+            'trigone': 'blue'
+        }
+
+        x1, y1 = x, y
+        angle_radians1 = math.atan2(y1, x1)
+
+        # Plan des positions dans l'ordre attendu
+        planet_order = ['sun','moon','mercury','venus','mars','jupiter',
+                        'saturn','uranus','neptune','pluto','neud_nord','chiron']
+        plan = []
+        for p in planet_order:
+            pos = self.positions.get(p) if hasattr(self, 'positions') else None
+            if pos:
+                _, px, py = pos
+                plan.append((px, py))
+
+        for x2, y2 in plan:
+            angle_radians2 = math.atan2(y2, x2)
+            diff_radians = angle_radians1 - angle_radians2
+            angle = abs(int(math.degrees(diff_radians)))
+            if angle > 186:
+                angle -= 360
+            angle = abs(angle)
+
+            for aspect_name, color in aspects.items():
+                aspect_set = getattr(self, aspect_name, ())
+                if angle in aspect_set:
+                    influence.goto(x1, y1)
+                    influence.pendown()
+                    influence.color(color)
+                    influence.pensize(1)
+                    influence.goto(x2, y2)
+                    influence.penup()
+                    break
+
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+
+        setattr(self, clic_attr, "efface")
+        if suffix != '':
+            try:
+                self.clicked = not self.clicked
+            except Exception:
+                pass
+
 
     """ASPECTS = {
         "conjonction": (0, 8),
@@ -1564,116 +1667,10 @@ class CircleApp:
     }
             
     def on_click(self, x, y):  # Soleil
-        # Liste structurée en paires (x, y)
-        plan = [
-            (self.sunx, self.suny), (self.moonx, self.moony), (self.mercuryx, self.mercuryy),
-            (self.venusx, self.venusy), (self.marsx, self.marsy), (self.jupiterx, self.jupitery),
-            (self.saturnx, self.saturny), (self.uranusx, self.uranusy), (self.neptunex, self.neptuney),
-            (self.plutox, self.plutoy), (self.neudnordx, self.neudnordy), (self.chironx, self.chirony)
-        ]
-
-        # Nettoyage si clic sur "efface"
-        if self.clic == "efface":
-            for t in self.delti:
-                t.clear()
-            self.delti.clear()
-            self.clic = []
-            return
-
-        # Crée un nouveau traceur
-        influence = turtle.Turtle()
-        influence.penup()
-        influence.hideturtle()
-        self.delti.append(influence)
-
-        # Dictionnaire des aspects avec couleurs
-        aspects = {
-            'oppos': 'red',
-            'carre': 'red',
-            'semicarre': 'red',
-            'sextil': 'blue',
-            'trigone': 'blue'
-        }
-
-        x1, y1 = x, y
-        angle_radians1 = math.atan2(y1, x1)
-
-        for x2, y2 in plan:
-            angle_radians2 = math.atan2(y2, x2)
-            diff_radians = angle_radians1 - angle_radians2
-            angle = abs(int(math.degrees(diff_radians)))
-            if angle > 186:
-                angle -= 360
-            angle = abs(angle)
-
-            # Vérifie les aspects
-            for aspect_name, color in aspects.items():
-                aspect_set = getattr(self, aspect_name)
-                if angle in aspect_set:
-                    influence.goto(x1, y1)
-                    influence.pendown()
-                    influence.color(color)
-                    influence.pensize(1)
-                    influence.goto(x2, y2)
-                    influence.penup()
-                    break  # Pas besoin de vérifier les autres aspects
-
-        self.clic = "efface"
+        return self._on_click_common('', x, y)
     
     def on_click1(self, x, y):  # Lune
-        plan = [
-            (self.sunx, self.suny), (self.moonx, self.moony), (self.mercuryx, self.mercuryy),
-            (self.venusx, self.venusy), (self.marsx, self.marsy), (self.jupiterx, self.jupitery),
-            (self.saturnx, self.saturny), (self.uranusx, self.uranusy), (self.neptunex, self.neptuney),
-            (self.plutox, self.plutoy), (self.neudnordx, self.neudnordy), (self.chironx, self.chirony)
-        ]
-
-        if self.clic1 == "efface":
-            for t in self.delti1:
-                t.clear()
-            self.delti1.clear()
-            self.clic1 = []
-            return
-
-        # Crée un nouveau traceur
-        influence = turtle.Turtle()
-        influence.penup()
-        influence.hideturtle()
-        self.delti1.append(influence)
-
-        # Dictionnaire des aspects et leur couleur
-        aspects = {
-            'oppos': 'red',
-            'carre': 'red',
-            'semicarre': 'red',
-            'sextil': 'blue',
-            'trigone': 'blue'
-        }
-
-        x1, y1 = x, y
-        angle_radians1 = math.atan2(y1, x1)
-
-        for x2, y2 in plan:
-            angle_radians2 = math.atan2(y2, x2)
-            diff_radians = angle_radians1 - angle_radians2
-            angle = abs(int(math.degrees(diff_radians)))
-            if angle > 186:
-                angle -= 360
-            angle = abs(angle)
-
-            # Vérifie si l’angle est dans un des aspects
-            for aspect_name, color in aspects.items():
-                if angle in getattr(self, aspect_name):
-                    influence.goto(x1, y1)
-                    influence.pendown()
-                    influence.color(color)
-                    influence.pensize(1)
-                    influence.goto(x2, y2)
-                    influence.penup()
-                    break  # Ne teste pas les autres aspects une fois trouvé
-
-        self.clic1 = "efface"
-        self.clicked = not self.clicked  
+        return self._on_click_common('1', x, y)
               
     def on_click2(self,x,y): # Mercure
         plan = [
@@ -1690,11 +1687,16 @@ class CircleApp:
             self.clic2 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti2.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -1727,8 +1729,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic2 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('2', x, y)
         
     def on_click3(self,x,y): # Vénus
         plan = [
@@ -1745,11 +1754,16 @@ class CircleApp:
             self.clic3 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti3.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -1782,8 +1796,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic3 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('3', x, y)
         
     def on_click4(self,x,y): # Mars
         plan = [
@@ -1800,11 +1821,16 @@ class CircleApp:
             self.clic4 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti4.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -1837,8 +1863,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic4 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('4', x, y)
         
     def on_click5(self,x,y): # Jupiter
         plan = [
@@ -1855,11 +1888,16 @@ class CircleApp:
             self.clic5 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti5.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -1892,8 +1930,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic5 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('5', x, y)
                     
     def on_click6(self,x,y): # Saturne
         plan = [
@@ -1910,11 +1955,16 @@ class CircleApp:
             self.clic6 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti6.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -1947,8 +1997,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic6 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('6', x, y)
                     
     def on_click7(self,x,y): # Uranus
         plan = [
@@ -1965,11 +2022,16 @@ class CircleApp:
             self.clic7 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti7.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -2002,8 +2064,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic7 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('7', x, y)
                     
     def on_click8(self,x,y): # Neptune
         plan = [
@@ -2020,11 +2089,16 @@ class CircleApp:
             self.clic8 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti8.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -2057,8 +2131,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic8 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('8', x, y)
                     
     def on_click9(self,x,y): # Pluton
         plan = [
@@ -2075,11 +2156,16 @@ class CircleApp:
             self.clic9 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti9.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -2112,8 +2198,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic9 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('9', x, y)
                     
     def on_click10(self,x,y): # neud_nord
         plan = [
@@ -2130,11 +2223,16 @@ class CircleApp:
             self.clic10 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti10.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -2167,8 +2265,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic10 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('10', x, y)
                     
     def on_click11(self,x,y): # chiron
         plan = [
@@ -2185,11 +2290,16 @@ class CircleApp:
             self.clic11 = []
             return
 
-        # Crée un nouveau traceur
+        # Crée un nouveau traceur (optimisé)
         influence = turtle.Turtle()
         influence.penup()
         influence.hideturtle()
+        influence.speed(0)
         self.delti11.append(influence)
+        try:
+            self.window.tracer(0)
+        except Exception:
+            pass
 
         # Dictionnaire des aspects et leur couleur
         aspects = {
@@ -2222,8 +2332,15 @@ class CircleApp:
                     influence.penup()
                     break  # Ne teste pas les autres aspects une fois trouvé
 
-        self.clic11 = "efface"
-        self.clicked = not self.clicked  
+        try:
+            self.window.update()
+        except Exception:
+            pass
+        try:
+            self.window.tracer(1)
+        except Exception:
+            pass
+        return self._on_click_common('11', x, y)
                    
     def maison1(self):
         if self.angle == (self.houseI+int(self.astredeg[self.houseI1])):
